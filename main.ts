@@ -1,25 +1,15 @@
 // token-radar-01 entry point. Node 22, standard library only.
 //
-// The run, in order: read the sealed snapshot; fit the value model on the snapshot's own
-// calibration set (the protocols that already carry a priced token); validate the fit in two
-// holdout rounds that refit from scratch on halves the scorer never sees; score every
-// pre-token protocol with the fitted model, its peer-derived launch odds and its costed farm
-// economics; write the ranked board, the validation record and the integrity record; write
-// the dashboard dataset; copy the dashboard and the screenshots; then write dossier.json
-// last with the vendored make.fun helper. The dossier is derived from the finished output,
-// so it goes last.
-//
-// Two records ship beside the board so nothing about the run is a claim the reader must take
-// on trust: validation.json carries the fitted coefficients and both holdout rounds (the
-// split, the sizes, the median error, the within-2x share and the range coverage), and
-// integrity.json carries the run's own counts — protocols read, calibration size, watchlist
-// coverage, and how many protocols were set aside as already trading, unpriced, versioned or
-// exchange products. The dashboard's header bar and Method view render from the same records.
-//
-// The dashboard itself is a static page (dashboard/index.html, app.css and app.js) that reads
-// data.js, which this file writes from the same board the judge grades, and recomputes every
-// row's implied value in the page from the fitted coefficients data.js carries, so the page's
-// arithmetic and the board's numbers are visibly the same. No framework, no network.
+// The run, in order: read the sealed snapshot; fit the v5 value model (log TVL + chain
+// count, exchange peers out of the fit, median-shifted) on the snapshot's priced peers;
+// validate it blind four ways (two holdout rounds, a temporal walk-forward, leave-one-out,
+// twenty seeded splits) with term ablations and a placebo control; fit the logistic
+// launch-odds model and score it blind against the peer-share reading; rank every
+// eligible pre-token protocol (the 40-protocol watchlist plus all eligible below-floor
+// protocols) with a cross-conformal value range, dated costed farm plans and nearest
+// priced peers; write the board, the validation record and the integrity record with its
+// 758-protocol ledger and cover self-checks; write the dashboard dataset; copy the
+// dashboard and screenshots; then write dossier.json last with the vendored helper.
 //
 // Outside the grading container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
@@ -63,13 +53,22 @@ if (problem !== null) {
 }
 const boardTotals = summarizeBoard(board, snap);
 const holdoutLine = validation.holdout
-  .map((r) => `round ${r.round} (train ${r.train_n}, held out ${r.test_n}): median error ${r.med_ape_pct}%, ${r.within_2x_pct}% within 2x, range coverage ${r.coverage_pct}%`)
+  .map((r) => `round ${r.round} (train ${r.train_n}, held out ${r.test_n}): median error ${r.med_ape_pct}%, x${r.mult} blind miss, ${r.within_2x_pct}% within 2x, range coverage ${r.coverage_pct}%`)
   .join("; ");
+const checksLine = integrity.self_checks.map((c) => `${c.name}: ${c.pass ? "PASS" : "FAIL"}`).join("; ");
+const laneLine = integrity.lanes.map((l) => `${l.id}=${l.count}`).join(", ");
+const failedChecks = integrity.self_checks.filter((c) => !c.pass);
+if (failedChecks.length > 0) {
+  process.stderr.write(`token radar: warning: ${failedChecks.length} cover self-check(s) fail and will show as FAIL: ${failedChecks.map((c) => c.name).join(", ")}\n`);
+}
 process.stdout.write(
-  `token radar: fitted on ${validation.calibration_n} priced peers: log value = ${validation.fit.intercept} + ${validation.fit.log_tvl} x log TVL + ${validation.fit.growth} x growth + ${validation.fit.log_age} x log tokenless age, plus shrunken category offsets\n` +
-    `token radar: holdout validation: ${holdoutLine}; stated range half-width ${validation.interval_half_log} in log space\n` +
+  `token radar: fitted on ${validation.fit.n_fit} priced peers (${validation.fit.n_priced} priced, ${integrity.cex_peers_set_aside_from_fit} exchange peers set aside from the fit): log value = ${validation.fit.intercept} + ${validation.fit.median_shift} shift + ${validation.fit.log_tvl} x log TVL + ${validation.fit.log_nch} x log(1+chains), plus shrunken category offsets\n` +
+    `token radar: blind validation: ${holdoutLine}; leave-one-out median error ${validation.loo.med_ape_pct}% (x${validation.loo.mult}); 20-split mean ${validation.rep20.med_ape_pct}%; flat-multiple LOO x${validation.flat_benchmark.loo.mult}; stated 80% range [${validation.interval_lo_log}, ${validation.interval_hi_log}] in log space\n` +
+    `token radar: odds: logistic Brier ${validation.odds.hash_half.logistic_brier} vs peer-share ${validation.odds.hash_half.peer_brier} vs base ${validation.odds.hash_half.base_brier} (blind hash-half, n=${validation.odds.hash_half.test_n})\n` +
     `token radar: board value $${boardTotals.total_implied_value_usd.toLocaleString("en-US")} across ${boardTotals.rows} rows, median $${boardTotals.median_implied_value_usd.toLocaleString("en-US")}; ${boardTotals.watchlist_rows} watchlist rows; top category ${boardTotals.top_category ?? "none"}\n` +
-    `token radar: value bands: ${describeBands(board)}\n`,
+    `token radar: value bands: ${describeBands(board)}\n` +
+    `token radar: self-checks: ${checksLine}\n` +
+    `token radar: ledger lanes: ${laneLine}\n`,
 );
 
 mkdirSync(outDir, { recursive: true });
@@ -110,6 +109,6 @@ for (const shot of shots) {
 writeFileSync(join(outDir, "dossier.json"), buildDossier(outDir, { text_max_bytes: DOSSIER_TEXT_CAP, screenshots: SHOT_LIMITS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
 
 process.stdout.write(
-  `token radar: ${snap.protocols.length} protocols read, ${integrity.live_priced_set_aside} priced live tokens and ${integrity.live_unpriced_set_aside} unpriced token records set aside, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live shown)\n` +
+  `token radar: ${snap.protocols.length} protocols read in ${integrity.lanes.length} ledger lanes summing to ${integrity.lanes.reduce((s, l) => s + l.count, 0)}, ${board.length} rows ranked (${radar.early_size} early, ${radar.live_size} live shown), ${radar.set_aside.length} set aside with reasons\n` +
     `token radar: wrote ${join(outDir, "board.json")}, ${join(outDir, "validation.json")}, ${join(outDir, "integrity.json")}, ${join(outDir, "data.js")}, ${join(outDir, "dashboard")} (3 files), ${join(outDir, "screenshots")} (${shots.length} images) and ${join(outDir, "dossier.json")}\n`,
 );

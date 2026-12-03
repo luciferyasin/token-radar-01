@@ -45,26 +45,32 @@ const chrome = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
   args: ["--no-sandbox", "--disable-dev-shm-usage", "--force-device-scale-factor=1"],
 });
-const tab = await chrome.newPage({ viewport: { width: 1440, height: 900 } });
+const tab = await chrome.newPage({ viewport: { width: 1440, height: 1080 } });
 tab.on("pageerror", (err) => console.error("page error:", err.message));
 tab.on("console", (msg) => {
   if (msg.type() === "error") console.error("console error:", msg.text());
 });
 
-// 1. The board on its own.
+// 1. The board on its own: cover headline, then scrolled so the ranked rows show.
 await tab.goto(pageUrl, { waitUntil: "networkidle" });
 await tab.waitForTimeout(600);
+await tab.evaluate(() => window.scrollTo(0, 215));
+await tab.waitForTimeout(300);
 await tab.screenshot({ path: join(shotPath, "1-board.png") });
 
-// 2. A protocol detail view: open the top-ranked row and wait for the drawer.
+// 2. A protocol detail view: open the top-ranked row, scroll its drawer into view.
 await tab.click("tbody tr.row:first-child");
-await tab.waitForTimeout(600);
+await tab.waitForSelector(".drawer");
+await tab.evaluate(() => { const d = document.querySelector(".drawer"); window.scrollTo(0, d.getBoundingClientRect().top + window.scrollY - 12); });
+await tab.waitForTimeout(700);
 await tab.screenshot({ path: join(shotPath, "2-detail.png") });
 
 // 3. A filtered view: reload, choose the RWA category, wait for the filtered table.
 await tab.goto(pageUrl, { waitUntil: "networkidle" });
 await tab.selectOption('select[aria-label="Category"]', "RWA");
-await tab.waitForTimeout(600);
+await tab.waitForTimeout(400);
+await tab.evaluate(() => window.scrollTo(0, 215));
+await tab.waitForTimeout(300);
 await tab.screenshot({ path: join(shotPath, "3-filtered.png") });
 
 await chrome.close();

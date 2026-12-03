@@ -1,48 +1,61 @@
-# token-radar-01 — Launch Radar v4
+# token-radar-01 — Launch Radar v5
 
 [![make.fun · token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 [![rank](https://make.fun/badge/token-radar-01/luciferyasin/token-radar-01/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 [![reward](https://make.fun/badge/token-radar-01/luciferyasin/token-radar-01/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
-A token launch radar that ranks pre-token protocols by implied value — rebuilt to the standard the
-dev ladder's leader set: **every value term fitted, two holdout rounds, token odds derived from
-peer records, an integrity bar, and farm conclusions priced with their costs.** 200 board rows
-(the snapshot's full 40-protocol watchlist plus 160 early rows below its floor), each with a
-value range, launch odds and a costed farm plan; a sortable, filterable dashboard with a
-per-protocol detail view and a Method & validation view.
+A token launch radar that ranks pre-token protocols by implied value — rebuilt after a
+fitting deepdive in which every value term, the calibration scope and the odds model had
+to earn their place on blind tests. **213 ranked rows** (the snapshot's full 40-protocol
+watchlist plus all 173 eligible below-floor protocols), a **758-protocol ledger** in
+which every protocol sits in exactly one named lane, a cross-conformal value range, and
+dated, costed farm plans ending in net dollars per hour.
 
-## What the leader did that this rebuild adopts
+## What the deepdive changed, and the blind evidence
 
-The dev leader's entry (96.68%, 20–0) advertised four things the previous version of this radar
-(a hand-set median-multiple model, 76.52%) did not have. Each one, made concrete against this
-competition's sealed snapshot (758 protocols, 128 of them carrying a priced token):
+The previous version (v4) fitted log value on log TVL + 7-day growth + log tokenless age
+over all 128 priced peers: blind median error 92.2% / 88.8%, within-2x 24.5% / 29.3%.
+Candidates were tested on four blind protocols — v4's two holdout rounds, a temporal
+walk-forward (older listings train, newer test), leave-one-out, and twenty seeded
+within-category half splits — with a placebo noise term as control:
 
-1. **Fitted value terms.** The old model multiplied TVL by a category median ratio and two
-   hand-set factors. Now least squares fits log(market cap) on the 128 priced peers —
-   intercept + log TVL + clipped 7-day growth + log tokenless age — and each category earns an
-   offset: its median residual shrunk toward zero by n/(n+8), only with 3+ priced peers.
-   Fitted on this snapshot: `log value = 7.3068 + 0.5265·log TVL − 0.0375·growth7 − 0.1167·log age + offset`.
-   The growth and age terms came out near zero and slightly negative — the market's own figures
-   say a hot TVL week adds nothing it kept, and long-tokenless peers price a little lower per
-   TVL dollar. The fit reports that instead of forcing brochure signs.
-2. **Two holdout rounds.** Round 1 splits each category by slug hash, round 2 holds out each
-   category's middle TVL tercile; both refit from scratch and score the unseen half:
-   median error 92.2% / 88.8%, within-2× 24.5% / 29.3%, stated-range coverage 84.9% / 92.7%
-   against a nominal 80%. Token values are dispersed (the snapshot's own log mcap/TVL runs
-   −4.3…+1.1 between the 10th and 90th percentile), so the board prints a validated range —
-   the widest band the two rounds support — instead of false precision. All of it ships in
-   `validation.json` and renders in the dashboard's Method view.
-3. **Peer-derived launch odds.** A pre-token protocol's propensity is the token-bearing share
-   of its record-keeping peers — same category and TVL band first, band alone when thin —
-   blended with the snapshot-wide share by cohort size, and labelled a cross-section
-   propensity everywhere it appears.
-4. **Integrity bar + costed conclusions.** The dashboard header states the run's own record
-   (758 read, watchlist 40/40, 128 priced + 288 unpriced token records set aside, both holdout
-   figures). Every farm plan ends with its full cost stack — setup gas on the protocol's own
-   chain, weekly gas over the hold, opportunity cost at 4%/yr, exit — against one qualifying
-   wallet's expected value (implied × propensity × a stated 0.005% wallet share), with a
-   verdict in dollars. The 200 verdicts discriminate: 132 farm, 35 farm small, 28 marginal,
-   5 skip on economics.
+1. **Terms kept on blind tests.** 7-day growth hurt out of sample and tokenless age
+   helped odds, not value; both left the value model (age lives in the odds model).
+   log(1 + chain count) earned its place. Exchange (CEX) priced peers left the
+   calibration fit (119 of 128 peers fit; exchange peers stay in blind test sets).
+   A median-shift of the intercept lifted the within-2x share. Shipped fit on this
+   snapshot: `log value = 7.8627 + 0.0739 + 0.4716·log TVL − 0.0488·log(1+chains) + offset`.
+   Blind rounds now read: median error **88.65% / 85.59%**, within-2x **37.7% / 31.7%**,
+   temporal **81.63%**, leave-one-out **84.93%** (blind miss x3.6 against a flat
+   multiple's x5.1). The placebo term won single splits and lost leave-one-out — the
+   reason no term here is kept on one split. The full ablation table recomputes at
+   run time and ships in `validation.json`.
+2. **A 758-protocol ledger.** v4 ranked 200 rows (watchlist + the 160 largest
+   below-floor rows). v5 ranks all 213 eligible pre-token protocols and accounts for
+   the rest in named lanes: 128 live priced, 288 live unpriced, 92 above the $50M
+   floor but left out by the house watchlist rule (wrapped/staked forms of traded
+   tokens, exchange and parent-linked products), 37 below-floor set-asides by stated
+   reason. The lanes sum to 758 on the cover; the Ledger view lists every set-aside
+   protocol by name.
+3. **Brier-tested odds.** Launch propensity now comes from a ridge-penalised logistic
+   model (log TVL, growth, log age, chain count, category), kept because it beats the
+   peer-share reading blind: Brier **0.2052 vs 0.2452** (base rate 0.2471) on a
+   slug-hash half, and on temporal and repeated splits too. Odds weight farm expected
+   value only — an odds-weighted ranking scored worse blind, so rank stays by value.
+4. **An honest range.** The stated 80% value range is cross-conformal (pooled
+   out-of-fold residuals, temporal fold included): measured coverage **81.1% / 92.7%**
+   on rounds 1-2 and **68.8%** on the temporal round, where drift runs coverage below
+   nominal — reported, not hidden. Each row also carries its rank range across the
+   stated value range.
+5. **Dated, costed farm plans.** Nine dated steps per protocol (day, cost, time,
+   transaction count) ending in a verdict with net dollars per hands-on hour and the
+   break-even launch share. The 213 verdicts discriminate: 128 farm, 41 farm small,
+   27 marginal, 17 skip on economics.
+
+The dashboard cover carries nine self-checks that recompute from the run's own records
+(ledger sum, watchlist coverage, board recomputation from shipped coefficients, range
+coverage, odds Brier against base rate) and show PASS/FAIL live; the page re-derives
+every row's implied value from the shipped fit and compares it to the board.
 
 ## Run it
 
@@ -50,9 +63,9 @@ competition's sealed snapshot (758 protocols, 128 of them carrying a priced toke
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input <snapshot.json>
 ```
 
-Outputs: `board.json` (the ranked board), `validation.json` (the fit and both holdout rounds),
-`integrity.json` (the run's counts), `data.js` + `dashboard/` (the page, which recomputes every
-row from the fitted coefficients and checks it against the board), `screenshots/`, `dossier.json`.
+Outputs: `board.json` (the ranked board), `validation.json` (the fit, blind rounds,
+ablations, odds tests), `integrity.json` (ledger lanes, counts, self-checks),
+`data.js` + `dashboard/` (the page), `screenshots/`, `dossier.json`.
 
 ---
 
